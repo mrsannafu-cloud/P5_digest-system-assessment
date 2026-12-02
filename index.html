@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小五科學・消化系統結構評估工具</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: 高辨識度繁體中文黑體與日系圓體 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;800;900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Canvas Confetti 全對慶祝特效 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '"Microsoft JhengHei"', '"PingFang TC"', 'sans-serif'],
+                        kawaii: ['"Zen Maru Gothic"', '"Noto Sans TC"', 'sans-serif'],
+                    },
+                    boxShadow: {
+                        'kawaii': '0 10px 26px -5px rgba(148, 163, 184, 0.22), 0 4px 0px 0px #E2E8F0',
+                        'pill': '0 4px 0px 0px rgba(30, 41, 59, 0.16)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 讀寫困難友善全局排版：暖奶油護眼底色、寬鬆字距與舒適行高 */
+        body {
+            font-family: 'Noto Sans TC', 'Microsoft JhengHei', 'PingFang TC', sans-serif;
+            background-color: #FFF8F6;
+            background-image:
+                radial-gradient(#FCE7F3 2px, transparent 2px),
+                radial-gradient(#D1FAE5 2px, #FFFDF9 2px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+            color: #1E293B;
+            letter-spacing: 0.1em;
+            line-height: 1.6;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 允許輸入框正常選取文字 */
+        input {
+            user-select: text;
+            -webkit-user-select: text;
+            letter-spacing: 0.08em;
+        }
+
+        /* 雲朵裝飾徽章 */
+        .cloud-badge {
+            background: linear-gradient(135deg, #FFFFFF 0%, #FFF1F2 100%);
+            border: 3px solid #FBCFE8;
+            border-radius: 9999px;
+            box-shadow: 0 4px 12px rgba(244, 114, 182, 0.16);
+        }
+
+        /* 多感官詞語卡樣式 (22px Extra-Bold) */
+        .word-chip {
+            cursor: grab;
+            touch-action: none;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            color: #1E293B;
+            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, opacity 0.15s ease;
+        }
+        .word-chip:hover {
+            transform: translateY(-3px) scale(1.03);
+        }
+        .word-chip:active {
+            cursor: grabbing;
+        }
+        .word-chip.dragging {
+            opacity: 0.4;
+            transform: scale(1.06) rotate(2deg);
+        }
+
+        /* 箭尾拖放目標方格 (160px x 52px, 21px Extra-Bold) */
+        .drop-zone {
+            width: clamp(118px, 16.67%, 160px);
+            height: clamp(40px, 8.67%, 52px);
+            font-size: clamp(16px, 2.2vw, 21px);
+            font-weight: 800;
+            letter-spacing: 0.08em;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.2s ease, border-color 0.2s ease;
+        }
+
+        /* 拖曳經過目標方格時的高亮提示 */
+        .drop-zone-highlight {
+            transform: translate(-50%, -50%) scale(1.09) !important;
+            box-shadow: 0 0 0 5px rgba(250, 204, 21, 0.55) !important;
+            border-style: solid !important;
+            border-color: #EAB308 !important;
+        }
+
+        /* 答錯紅色震動與脈衝警示動畫 */
+        @keyframes wrongAlertShake {
+            0%, 100% { transform: translate(-50%, -50%) rotate(0deg); box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.35); }
+            20% { transform: translate(-54%, -50%) rotate(-3deg); box-shadow: 0 0 0 7px rgba(220, 38, 38, 0.5); }
+            40% { transform: translate(-46%, -50%) rotate(3deg); }
+            60% { transform: translate(-53%, -50%) rotate(-2deg); }
+            80% { transform: translate(-47%, -50%) rotate(2deg); }
+        }
+        .animate-wrong-alert {
+            animation: wrongAlertShake 0.5s ease-in-out;
+            box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.32);
+        }
+
+        /* 未填空格閃爍提示 */
+        @keyframes emptyPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); border-color: #F59E0B; }
+            50% { box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); border-color: #D97706; }
+        }
+        .animate-empty-pulse {
+            animation: emptyPulse 0.8s ease-in-out 2;
+        }
+
+        /* 平板/手機觸控拖曳浮動卡 */
+        #touchDragGhost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            font-size: 22px;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            color: #1E293B;
+            transform: translate(-50%, -50%) scale(1.08) rotate(-2deg);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.25);
+        }
+
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #FFF1F2; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+
+        /* 列印 / 儲存 PDF 友善樣式 */
+        @media print {
+            body {
+                background: #FFFFFF !important;
+                background-image: none !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #assessmentCard {
+                border: 2px solid #CBD5E1 !important;
+                box-shadow: none !important;
+                padding: 12px !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+    <!-- 頂部評估標題與工具控制列 -->
+    <header class="bg-white/95 backdrop-blur-md border-b-4 border-pink-100 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1280px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- 標題區 -->
+            <div class="flex items-center space-x-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-200 via-amber-100 to-emerald-100 flex items-center justify-center text-2xl border-2 border-white shadow-sm shrink-0">
+                    🍱
+                </div>
+                <div>
+                    <div class="flex items-center gap-2.5 flex-wrap">
+                        <span class="cloud-badge px-3.5 py-0.5 text-sm font-black text-rose-600 flex items-center gap-1">
+                            <span>📝</span> 香港小五科學評估
+                        </span>
+                        <h1 class="text-xl sm:text-2xl font-black text-slate-800">
+                            小五科學・消化系統結構評估
+                        </h1>
+                    </div>
+                    <p class="text-sm text-slate-600 font-bold mt-0.5">
+                        請把 6 個器官名稱拖放至對應箭尾方格
+                    </p>
+                </div>
+            </div>
+
+            <!-- 頂部輔助開關（音效開關、操作指引） -->
+            <div class="flex items-center flex-wrap gap-2 no-print">
+                <button id="soundToggleBtn" onclick="toggleSound()" class="px-3.5 py-2 rounded-2xl bg-white hover:bg-pink-50 text-slate-800 font-extrabold text-sm sm:text-base transition border-2 border-slate-200 shadow-sm flex items-center gap-1.5">
+                    <i class="fas fa-volume-up text-pink-500" id="soundIcon"></i>
+                    <span id="soundText">音效：開</span>
+                </button>
+                <button onclick="showInstructions()" class="px-3.5 py-2 rounded-2xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-extrabold text-sm sm:text-base transition border-2 border-emerald-200 shadow-sm flex items-center gap-1.5">
+                    <i class="fas fa-lightbulb text-emerald-600"></i>
+                    <span>作答指引</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 全幅獨立評估主舞台 -->
+    <main class="max-w-[1280px] w-full mx-auto px-3 sm:px-5 py-3 sm:py-4 flex-1 flex flex-col justify-center">
+        <section id="assessmentCard" class="bg-white/95 rounded-3xl p-4 sm:p-5 border-4 border-rose-100 shadow-kawaii flex flex-col justify-between space-y-3.5">
+
+            <!-- 1. 評估資訊欄：學生班別/學號輸入、得分與填寫進度 -->
+            <div class="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-r from-rose-50/90 via-amber-50/80 to-emerald-50/90 border-2 border-rose-200/80 flex flex-wrap items-center justify-between gap-3">
+                <!-- 學生資料輸入區（只須填上班別及學號） -->
+                <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                    <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border-2 border-rose-200 shadow-sm">
+                        <span class="text-base font-black text-rose-700 shrink-0">🏫 班別：</span>
+                        <input id="studentClassInput" type="text" maxlength="10" placeholder="例如：5A" class="w-28 sm:w-32 text-base font-extrabold text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-400 placeholder:font-bold disabled:text-slate-700">
+                    </div>
+                    <div class="flex items-center gap-1.5 bg-white px-3 py-1.5 rounded-xl border-2 border-rose-200 shadow-sm">
+                        <span class="text-base font-black text-rose-700 shrink-0">🔢 學號：</span>
+                        <input id="studentNoInput" type="text" maxlength="6" placeholder="例如：12" class="w-28 sm:w-32 text-base font-extrabold text-slate-800 bg-transparent focus:outline-none placeholder:text-slate-400 placeholder:font-bold disabled:text-slate-700">
+                    </div>
+                </div>
+
+                <!-- 評估狀態數據徽章 -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <span id="statusBadge" class="px-3.5 py-1.5 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-black text-base shadow-sm">
+                        作答狀態：作答中（限提交一次）
+                    </span>
+                    <span id="scoreBadge" class="px-3.5 py-1.5 rounded-xl bg-white text-slate-800 border-2 border-slate-200 font-black text-base shadow-sm">
+                        目前得分：尚未提交
+                    </span>
+                    <span id="progressBadge" class="px-4 py-1.5 rounded-xl bg-rose-100 text-rose-900 border-2 border-rose-300 font-black text-base shadow-sm">
+                        已填寫：0 / 6
+                    </span>
+                </div>
+            </div>
+
+            <!-- 2. 上方彩色「器官名稱字詞庫」 -->
+            <div class="p-3.5 rounded-2xl bg-gradient-to-r from-pink-50/90 via-amber-50/70 to-emerald-50/90 border-2 border-pink-200 no-print">
+                <div class="text-base sm:text-[17px] font-black text-slate-700 mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                        <i class="fas fa-tags text-pink-500 mr-1.5"></i>
+                        器官名稱字詞庫（請拖曳或點選詞語卡放入下方箭尾方格）：
+                    </span>
+                    <span id="selectionHintBadge" class="hidden text-pink-700 bg-white px-3 py-0.5 rounded-full border-2 border-pink-300 animate-pulse text-sm sm:text-base">
+                        ✨ 已選取詞語，請點擊下方箭尾方格放入！
+                    </span>
+                </div>
+                <div class="flex flex-wrap gap-3 min-h-[54px] items-center" id="wordBank">
+                    <!-- 由 JS 動態渲染隨機排序的 6 張詞語卡 -->
+                </div>
+            </div>
+
+            <!-- 3. 中央 16:10 教科書級精準消化系統解剖圖與箭尾拖放區 -->
+            <div class="relative w-full bg-white rounded-3xl border-2 border-slate-200 overflow-hidden shadow-inner flex items-center justify-center" id="diagramWrapper">
+                <!-- 維持 960:600 (16:10) 比例，確保桌面電腦與 iPad 平板上座標 100% 精準對位 -->
+                <div class="relative w-full max-w-[940px]" style="aspect-ratio: 960 / 600;" id="svgAndZonesStage">
+                    <!-- SVG 解剖圖與 6 個箭尾 Drop Zones 由 JS 渲染 -->
+                </div>
+            </div>
+
+            <!-- 4. 正式評估成績單 & 正確答案核對報告（提交評估後永久顯示） -->
+            <div id="completionReportContainer" class="hidden">
+                <!-- 由 JS 動態渲染 -->
+            </div>
+
+            <!-- 5. 底部評估回饋橫幅與操作按鈕列 -->
+            <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3.5 pt-2.5 border-t-2 border-slate-100">
+                <!-- 左側評估狀態提示區 -->
+                <div id="teacherFeedbackBanner" class="flex-1">
+                    <div class="text-base sm:text-[18px] font-bold text-slate-600 flex items-center gap-2">
+                        <span class="text-xl">👩‍🏫</span>
+                        <span>提示：填妥班別、學號並把 6 個器官名稱放進箭尾方格後，按右下方「提交評估」。</span>
+                    </div>
+                </div>
+
+                <!-- 右側評估操作按鈕（單次正式評估：不設重做按鈕） -->
+                <div class="flex flex-wrap items-center gap-3 shrink-0 justify-end no-print" id="actionButtonsContainer">
+                    <button id="submitBtn" onclick="confirmSubmitAssessment()" class="px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-[19px] sm:text-[20px] shadow-md border-2 border-emerald-400 transition hover:scale-105 active:scale-95 flex items-center gap-2">
+                        <i class="fas fa-paper-plane"></i>
+                        <span>提交評估</span>
+                    </button>
+                    <button id="lockedSubmittedBtn" disabled class="hidden px-5 py-3 rounded-2xl bg-slate-200 text-slate-600 font-extrabold text-[18px] sm:text-[19px] border-2 border-slate-300 cursor-not-allowed flex items-center gap-2">
+                        <i class="fas fa-lock"></i>
+                        <span>已提交評估（不可修改）</span>
+                    </button>
+                    <button id="printResultBtn" onclick="window.print()" class="hidden px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-[18px] sm:text-[19px] shadow-md border-2 border-sky-500 transition hover:scale-105 active:scale-95 flex items-center gap-2">
+                        <i class="fas fa-print"></i>
+                        <span>列印 / 儲存評估結果</span>
+                    </button>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="text-center py-2.5 text-sm text-slate-600 font-bold border-t-2 border-pink-100 bg-white/85 no-print">
+        香港小學五年級科學科 ‧ 消化系統結構評估工具（單次正式評估版）
+    </footer>
+
+    <!-- 提交前確認對話框（自訂 Modal，不使用系統 confirm()） -->
+    <div id="confirmModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 border-4 border-rose-200 shadow-2xl space-y-4 text-center">
+            <div class="w-16 h-16 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-3xl mx-auto border-2 border-amber-300">
+                ⚠️
+            </div>
+            <h3 class="text-2xl font-black text-slate-800">確定要提交評估嗎？</h3>
+            <p id="confirmModalText" class="text-base sm:text-lg font-bold text-slate-600 leading-relaxed">
+                本次評估只可作答一次，提交後將立即批改並鎖定所有答案，不可再作修改。
+            </p>
+            <div class="flex items-center justify-center gap-3 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-lg border-2 border-slate-300 transition">
+                    返回檢查
+                </button>
+                <button onclick="executeFinalGrading()" class="flex-1 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-lg border-2 border-emerald-400 shadow-md transition">
+                    確定提交
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 浮動提示框 (取代 alert) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800/95 text-white font-extrabold px-6 py-3.5 rounded-full shadow-2xl z-50 transition-all duration-300 opacity-0 pointer-events-none flex items-center gap-2.5 text-base sm:text-lg backdrop-blur-md border-2 border-slate-600 max-w-[94vw] no-print">
+        <span id="toastIcon" class="text-xl">💡</span>
+        <span id="toastMsg">提示訊息</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 一、 高對比馬卡龍色彩配置 (每個器官詞語保有獨立柔和底色)
+        // =========================================================================
+        const SENSORY_COLORS = {
+            sakura:   { bg: '#FFD6E0', border: '#F43F5E', name: '櫻花粉' },
+            lemon:    { bg: '#FEF08A', border: '#EAB308', name: '檸檬黃' },
+            mintSky:  { bg: '#BAE6FD', border: '#0284C7', name: '薄荷藍' },
+            lavender: { bg: '#E9D5FF', border: '#9333EA', name: '薰衣草紫' },
+            peach:    { bg: '#FED7AA', border: '#EA580C', name: '蜜桃橙' },
+            meadow:   { bg: '#BBF7D0', border: '#16A34A', name: '青草綠' }
+        };
+
+        // =========================================================================
+        // 二、 香港小五科學課程：消化系統評估題庫與精準幾何定位座標
+        // =========================================================================
+        const DIGESTIVE_ASSESSMENT = {
+            title: '消化系統結構評估',
+            pointerColor: '#E11D48',
+            words: [
+                { id: 'd-mouth',     text: '口腔', match: 'target-mouth',     color: SENSORY_COLORS.sakura },
+                { id: 'd-esophagus', text: '食道', match: 'target-esophagus', color: SENSORY_COLORS.lemon },
+                { id: 'd-small',     text: '小腸', match: 'target-small',     color: SENSORY_COLORS.mintSky },
+                { id: 'd-stomach',   text: '胃',   match: 'target-stomach',   color: SENSORY_COLORS.lavender },
+                { id: 'd-large',     text: '大腸', match: 'target-large',     color: SENSORY_COLORS.peach },
+                { id: 'd-anus',      text: '肛門', match: 'target-anus',      color: SENSORY_COLORS.meadow }
+            ],
+            targets: [
+                {
+                    id: 'target-mouth',
+                    code: 'A',
+                    label: '口腔',
+                    x: 16.5, y: 18.0,
+                    lineX: 46.8, lineY: 17.8,
+                    func: '利用牙齒咀嚼食物，並由唾液初步消化澱粉質。'
+                },
+                {
+                    id: 'target-esophagus',
+                    code: 'B',
+                    label: '食道',
+                    x: 16.5, y: 40.0,
+                    lineX: 50.0, lineY: 34.0,
+                    func: '連接口腔與胃的肌性管道，透過蠕動把食物推進胃部。'
+                },
+                {
+                    id: 'target-small',
+                    code: 'C',
+                    label: '小腸',
+                    x: 16.5, y: 72.0,
+                    lineX: 50.0, lineY: 68.5,
+                    func: '消化食物及吸收大部分營養素進入血液的主要器官。'
+                },
+                {
+                    id: 'target-stomach',
+                    code: 'D',
+                    label: '胃',
+                    x: 83.5, y: 36.0,
+                    lineX: 52.8, lineY: 53.5,
+                    func: '分泌胃液及透過胃壁蠕動，把食物攪拌成食糜並初步消化蛋白質。'
+                },
+                {
+                    id: 'target-large',
+                    code: 'E',
+                    label: '大腸',
+                    x: 83.5, y: 60.0,
+                    lineX: 54.8, lineY: 65.0,
+                    func: '吸收食物殘渣中多餘的水分，使殘渣逐漸形成糞便。'
+                },
+                {
+                    id: 'target-anus',
+                    code: 'F',
+                    label: '肛門',
+                    x: 83.5, y: 83.0,
+                    lineX: 50.0, lineY: 82.3,
+                    func: '消化道的末端開口，負責把糞便排出體外。'
+                }
+            ]
+        };
+
+        // =========================================================================
+        // 三、 單次正式評估狀態管理（已移除計時器與重試邏輯）
+        // =========================================================================
+        // answers: { 'target-mouth': { wordId: 'd-mouth', status: 'placed' | 'correct' | 'wrong' } }
+        let answers = {};
+        let shuffledWords = [];
+        let selectedWordId = null; // 支援 iPad / 無障礙點選模式
+        let finalScore = null;
+        let isSubmitted = false;
+        let soundEnabled = true;
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // =========================================================================
+        // 四、 Web Audio API 輕柔學習音效系統
+        // =========================================================================
+        let audioCtx = null;
+        function getAudioCtx() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) audioCtx = new AudioContextClass();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioCtx();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+
+                if (type === 'pick') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(440, now);
+                    osc.frequency.exponentialRampToValueAtTime(600, now + 0.07);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.07);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } else if (type === 'drop') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.setValueAtTime(659.25, now + 0.08);
+                    gain.gain.setValueAtTime(0.11, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.16);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (type === 'wrong') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(215, now);
+                    osc.frequency.setValueAtTime(165, now + 0.16);
+                    gain.gain.setValueAtTime(0.09, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.28);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.28);
+                } else if (type === 'victory') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.11, now + idx * 0.08);
+                        gain.gain.linearRampToValueAtTime(0, now + idx * 0.08 + 0.25);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.25);
+                    });
+                }
+            } catch (e) {
+                // 忽略瀏覽器音訊限制
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').className = soundEnabled ? 'fas fa-volume-up text-pink-500' : 'fas fa-volume-mute text-slate-400';
+            document.getElementById('soundText').textContent = soundEnabled ? '音效：開' : '音效：關';
+            showToast(soundEnabled ? '🔊 評估音效已開啟' : '🔇 評估音效已靜音');
+        }
+
+        // =========================================================================
+        // 五、 畫面渲染（字詞庫、解剖圖與箭尾方格、單次評估成績單）
+        // =========================================================================
+        function renderAssessment() {
+            const totalWords = DIGESTIVE_ASSESSMENT.words.length;
+            const placedWordIds = new Set(Object.values(answers).map(a => a.wordId));
+            const placedCount = placedWordIds.size;
+
+            // 更新頂部狀態徽章
+            const statusBadge = document.getElementById('statusBadge');
+            const scoreBadge = document.getElementById('scoreBadge');
+            document.getElementById('progressBadge').textContent = `已填寫：${placedCount} / ${totalWords}`;
+
+            if (!isSubmitted) {
+                statusBadge.textContent = '作答狀態：作答中（限提交一次）';
+                statusBadge.className = 'px-3.5 py-1.5 rounded-xl bg-white text-slate-700 border-2 border-slate-200 font-black text-base shadow-sm';
+                scoreBadge.textContent = '目前得分：尚未提交';
+                scoreBadge.className = 'px-3.5 py-1.5 rounded-xl bg-white text-slate-800 border-2 border-slate-200 font-black text-base shadow-sm';
+            } else {
+                statusBadge.textContent = '作答狀態：已提交並鎖定';
+                statusBadge.className = 'px-3.5 py-1.5 rounded-xl bg-slate-800 text-white border-2 border-slate-700 font-black text-base shadow-sm';
+
+                if (finalScore === totalWords) {
+                    scoreBadge.textContent = `總分：${finalScore} / ${totalWords} 分（滿分！）`;
+                    scoreBadge.className = 'px-3.5 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 border-2 border-emerald-400 font-black text-base shadow-sm';
+                } else {
+                    scoreBadge.textContent = `總分：${finalScore} / ${totalWords} 分`;
+                    scoreBadge.className = 'px-3.5 py-1.5 rounded-xl bg-amber-100 text-amber-950 border-2 border-amber-400 font-black text-base shadow-sm';
+                }
+            }
+
+            // 更新選取提示徽章
+            const selBadge = document.getElementById('selectionHintBadge');
+            if (selectedWordId && !isSubmitted) {
+                selBadge.classList.remove('hidden');
+            } else {
+                selBadge.classList.add('hidden');
+            }
+
+            // 渲染上方詞語庫（提交後永久鎖定）
+            const wordBank = document.getElementById('wordBank');
+            if (isSubmitted) {
+                wordBank.innerHTML = `<span class="text-base sm:text-[17px] font-black text-slate-600 py-1.5">🔒 評估已提交並永久鎖定，請於下方核對各題正確答案與功能小貼士。</span>`;
+            } else if (placedCount === totalWords) {
+                wordBank.innerHTML = `<span class="text-base sm:text-[17px] font-bold text-slate-600 py-1.5">✅ 6 個器官名稱均已放入方格中。提交前仍可點擊方格上的「✕」退回調整，確認無誤後請按右下方「提交評估」。</span>`;
+            } else {
+                wordBank.innerHTML = shuffledWords.map(w => {
+                    const isPlaced = placedWordIds.has(w.id);
+                    const isSelected = selectedWordId === w.id;
+                    const ringClass = isSelected ? 'ring-4 ring-slate-800 scale-105' : '';
+                    return `
+                        <div
+                            id="word-${w.id}"
+                            data-word-id="${w.id}"
+                            draggable="true"
+                            ondragstart="handleDragStart(event, '${w.id}')"
+                            ondragend="handleDragEnd(event)"
+                            ontouchstart="handleTouchStart(event, '${w.id}')"
+                            ontouchmove="handleTouchMove(event)"
+                            ontouchend="handleTouchEnd(event)"
+                            onclick="handleWordClick('${w.id}')"
+                            style="${isPlaced ? 'display: none;' : 'display: inline-flex;'} background-color: ${w.color.bg}; border-color: ${w.color.border}; color: #1E293B;"
+                            class="word-chip px-5 py-2.5 rounded-full border-[3px] shadow-pill items-center gap-2 ${ringClass}"
+                        >
+                            <i class="fas fa-grip-vertical text-sm opacity-45"></i>
+                            <span>${w.text}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // 渲染中央 16:10 消化系統 SVG 與 6 個箭尾放置方格
+            const stage = document.getElementById('svgAndZonesStage');
+            stage.innerHTML = `
+                ${renderDigestiveSVG()}
+                ${DIGESTIVE_ASSESSMENT.targets.map(t => renderDropZoneHTML(t, answers[t.id])).join('')}
+            `;
+
+            // 渲染評估成績單報告 & 鎖定按鈕切換
+            const reportContainer = document.getElementById('completionReportContainer');
+            const submitBtn = document.getElementById('submitBtn');
+            const lockedSubmittedBtn = document.getElementById('lockedSubmittedBtn');
+            const printResultBtn = document.getElementById('printResultBtn');
+
+            if (isSubmitted) {
+                reportContainer.classList.remove('hidden');
+                reportContainer.innerHTML = renderAssessmentReportHTML();
+                submitBtn.classList.add('hidden');
+                lockedSubmittedBtn.classList.remove('hidden');
+                printResultBtn.classList.remove('hidden');
+
+                // 鎖定班別與學號輸入框
+                document.getElementById('studentClassInput').disabled = true;
+                document.getElementById('studentNoInput').disabled = true;
+            } else {
+                reportContainer.classList.add('hidden');
+                reportContainer.innerHTML = '';
+                submitBtn.classList.remove('hidden');
+                lockedSubmittedBtn.classList.add('hidden');
+                printResultBtn.classList.add('hidden');
+            }
+        }
+
+        function renderDropZoneHTML(target, answerEntry) {
+            const posStyle = `left: ${target.x}%; top: ${target.y}%; transform: translate(-50%, -50%);`;
+
+            if (!answerEntry) {
+                return `
+                    <div
+                        id="${target.id}"
+                        data-target-id="${target.id}"
+                        ${isSubmitted ? 'data-locked="true"' : `
+                            ondragover="handleDragOver(event)"
+                            ondragleave="handleDragLeave(event)"
+                            ondrop="handleDrop(event, '${target.id}')"
+                            onclick="handleTargetClick('${target.id}')"
+                        `}
+                        style="${posStyle}"
+                        class="drop-zone absolute rounded-2xl border-[2.5px] border-dashed border-slate-400 bg-white/95 shadow-sm flex items-center justify-center text-slate-400 ${isSubmitted ? 'cursor-default' : 'cursor-pointer hover:border-rose-400 hover:bg-rose-50'} z-10"
+                    >
+                        <span>${target.code}. 拖放至此</span>
+                    </div>
+                `;
+            }
+
+            const wordObj = DIGESTIVE_ASSESSMENT.words.find(w => w.id === answerEntry.wordId);
+            const wordText = wordObj ? wordObj.text : '';
+            const origBg = wordObj ? wordObj.color.bg : '#FFFFFF';
+            const origBorder = wordObj ? wordObj.color.border : '#334155';
+
+            if (answerEntry.status === 'correct') {
+                // 答對：保留詞語原本底色，加上翠綠色外框與綠色「✓」徽章並永久鎖定
+                return `
+                    <div
+                        id="${target.id}"
+                        data-target-id="${target.id}"
+                        data-locked="true"
+                        style="${posStyle} background-color: ${origBg}; border-color: #16A34A; color: #1E293B;"
+                        class="drop-zone absolute rounded-2xl border-[3.5px] ring-4 ring-emerald-200/80 shadow-md flex items-center justify-center px-2 z-10 select-none"
+                    >
+                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-sm font-black mr-1.5 shrink-0">✓</span>
+                        <span class="truncate">${wordText}</span>
+                    </div>
+                `;
+            }
+
+            if (answerEntry.status === 'wrong') {
+                // 答錯（已提交永久鎖定）：保留詞語原本底色，外圍加上粗紅框與紅色「✕」標示，移除點擊退回功能
+                return `
+                    <div
+                        id="${target.id}"
+                        data-target-id="${target.id}"
+                        data-locked="true"
+                        style="${posStyle} background-color: ${origBg}; border-color: #DC2626; color: #1E293B;"
+                        title="答案不正確，正確答案為：${target.label}"
+                        class="drop-zone absolute rounded-2xl border-[3.5px] ring-4 ring-red-200/80 shadow-md flex items-center justify-center px-2 z-10 select-none animate-wrong-alert"
+                    >
+                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-red-600 text-white text-sm font-black mr-1.5 shrink-0">✕</span>
+                        <span class="truncate">${wordText}</span>
+                    </div>
+                `;
+            }
+
+            // 提交前已放置（可自由退回或拖曳覆蓋調整）：保留詞語原本底色與邊框色
+            return `
+                <div
+                    id="${target.id}"
+                    data-target-id="${target.id}"
+                    ondragover="handleDragOver(event)"
+                    ondragleave="handleDragLeave(event)"
+                    ondrop="handleDrop(event, '${target.id}')"
+                    onclick="handleTargetClick('${target.id}')"
+                    style="${posStyle} background-color: ${origBg}; border-color: ${origBorder}; color: #1E293B;"
+                    title="點擊可退回詞語庫，或直接拖曳其他詞語覆蓋"
+                    class="drop-zone absolute rounded-2xl border-[3px] shadow-pill flex items-center justify-between px-3 cursor-pointer z-10 hover:brightness-95"
+                >
+                    <span class="truncate mx-auto">${wordText}</span>
+                    <span class="text-sm opacity-60 hover:opacity-100 ml-1 font-black shrink-0">✕</span>
+                </div>
+            `;
+        }
+
+        function renderAssessmentReportHTML() {
+            const studentClass = document.getElementById('studentClassInput').value.trim();
+            const studentNo = document.getElementById('studentNoInput').value.trim();
+            const totalTargets = DIGESTIVE_ASSESSMENT.targets.length;
+            const isFullMarks = finalScore === totalTargets;
+
+            return `
+                <div class="p-5 rounded-3xl ${isFullMarks ? 'bg-gradient-to-br from-emerald-50 via-white to-amber-50 border-emerald-400' : 'bg-gradient-to-br from-amber-50 via-white to-rose-50 border-amber-400'} border-2 shadow-sm space-y-4">
+                    <!-- 評估成績單摘要列 -->
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b-2 ${isFullMarks ? 'border-emerald-200' : 'border-amber-200'} pb-3">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-2xl">${isFullMarks ? '🏆' : '📋'}</span>
+                                <h2 class="text-xl sm:text-2xl font-black ${isFullMarks ? 'text-emerald-950' : 'text-slate-900'}">
+                                    正式評估成績單：${finalScore} / ${totalTargets} 分 ${isFullMarks ? '（全部答對！）' : ''}
+                                </h2>
+                            </div>
+                            <p class="text-base sm:text-lg font-bold text-slate-700 mt-1">
+                                班別：<span class="text-slate-900 font-black">${studentClass}</span> ｜
+                                學號：<span class="text-slate-900 font-black">${studentNo}</span> ｜
+                                狀態：<span class="text-rose-700 font-black">單次評估已完成（答案已鎖定）</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- 逐題核對結果與香港小五科學功能小貼士 -->
+                    <div>
+                        <h3 class="text-lg sm:text-xl font-black text-slate-800 mb-2.5 flex items-center gap-2">
+                            <span>👩‍🏫</span> 逐題批改結果與香港小五科學功能小貼士
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            ${DIGESTIVE_ASSESSMENT.targets.map(t => {
+                                const entry = answers[t.id];
+                                const studentWordObj = entry ? DIGESTIVE_ASSESSMENT.words.find(w => w.id === entry.wordId) : null;
+                                const studentAnswerText = studentWordObj ? studentWordObj.text : '未作答';
+                                const correctWordObj = DIGESTIVE_ASSESSMENT.words.find(w => w.match === t.id);
+                                const isCorrect = entry && entry.status === 'correct';
+
+                                return `
+                                    <div class="p-3.5 rounded-2xl bg-white border-2 ${isCorrect ? 'border-emerald-300' : 'border-red-300 bg-red-50/30'} text-[17px] sm:text-[18px] leading-relaxed space-y-1.5">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <div class="flex items-center gap-2">
+                                                <span style="background-color: ${correctWordObj.color.bg}; border-color: ${correctWordObj.color.border};" class="inline-block px-3 py-0.5 rounded-full border-2 text-slate-900 font-black">
+                                                    ${t.code}. 正確答案：${t.label}
+                                                </span>
+                                            </div>
+                                            ${isCorrect
+                                                ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black text-sm border border-emerald-300">✓ 答對</span>`
+                                                : `<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-black text-sm border border-red-300">✕ 你的作答：${studentAnswerText}</span>`
+                                            }
+                                        </div>
+                                        <p class="text-slate-700 font-bold text-base">
+                                            <span class="text-emerald-800 font-black">功能重點：</span>${t.func}
+                                        </p>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 六、 16:10 教科書級高精度消化系統 SVG 解剖圖 (viewBox="0 0 960 600")
+        // =========================================================================
+        function renderDigestiveSVG() {
+            const W = 960;
+            const H = 600;
+            const pointerColor = DIGESTIVE_ASSESSMENT.pointerColor;
+
+            const anatomySVG = `
+                <!-- 中央人體背景框 -->
+                <rect x="315" y="16" width="330" height="568" rx="30" fill="#FFFDF9" stroke="#FDE68A" stroke-width="2.5" stroke-dasharray="7 5"/>
+
+                <!-- 1. 人體完整輪廓：頭部側面（面朝左）+ 正面對稱軀幹、雙肩、雙臂與雙腿上端 -->
+                <path d="
+                    M 454 38
+                    C 478 26, 518 32, 532 60
+                    C 542 78, 534 106, 518 122
+                    L 518 164
+                    C 545 170, 578 180, 588 206
+                    L 602 406
+                    L 576 410
+                    L 562 246
+                    L 554 368
+                    C 564 410, 564 458, 554 498
+                    L 544 570
+                    L 498 570
+                    L 486 502
+                    Q 480 499, 474 502
+                    L 462 570
+                    L 416 570
+                    L 406 498
+                    C 396 458, 396 410, 406 368
+                    L 398 246
+                    L 384 410
+                    L 358 406
+                    L 372 206
+                    C 382 180, 415 170, 442 164
+                    L 442 136
+                    C 430 136, 426 128, 428 120
+                    L 428 112
+                    L 442 111
+                    L 442 97
+                    L 426 96
+                    C 421 94, 421 89, 426 84
+                    L 436 68
+                    C 438 52, 445 42, 454 38 Z"
+                    fill="#FFEDD5" stroke="#334155" stroke-width="2.2" stroke-linejoin="round"/>
+
+                <!-- 2. 背景參考器官（半透明淡色 opacity="0.35" 作為空間定位參考） -->
+                <g opacity="0.35" stroke="#334155" stroke-width="1.6">
+                    <!-- 頭顱內大腦與小腦 -->
+                    <path d="M 454 48 C 474 38, 512 43, 520 66 C 525 82, 510 94, 494 92 C 482 92, 470 85, 452 82 C 445 73, 447 54, 454 48 Z" fill="#F9A8D4"/>
+                    <path d="M 464 60 Q 482 55 500 64 M 470 73 Q 490 68 508 76" fill="none" stroke="#9D174D" stroke-width="1.4"/>
+                    <!-- 鼻腔通道 -->
+                    <path d="M 430 87 Q 454 82 478 94 L 478 103 Q 454 94 432 94 Z" fill="#FDA4AF"/>
+                    <!-- 胸腔左右肺葉 -->
+                    <path d="M 470 186 C 436 186, 418 220, 422 274 C 440 278, 462 276, 470 266 Z" fill="#FECDD3"/>
+                    <path d="M 490 186 C 524 186, 542 220, 538 274 C 520 278, 498 276, 490 266 Z" fill="#FECDD3"/>
+                    <!-- 胸腔中央心臟 -->
+                    <path d="M 480 222 C 494 214, 508 228, 501 248 C 496 260, 482 262, 475 250 C 470 238, 473 228, 480 222 Z" fill="#F43F5E"/>
+                    <!-- 右葉肝臟（位於人體右側 = 畫面左方） -->
+                    <path d="M 416 288 C 446 282, 484 285, 494 296 C 480 314, 442 330, 416 330 C 412 314, 412 296, 416 288 Z" fill="#B91C1C"/>
+                    <!-- 胃後方淡黃色胰臟 -->
+                    <path d="M 470 336 L 524 332 C 529 336, 526 344, 520 346 L 470 348 Z" fill="#FACC15"/>
+                </g>
+
+                <!-- 3. 6 個目標考核器官（高精度教科書線條圖） -->
+                <g stroke="#334155" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                    <!-- (A) 口腔 -->
+                    <path d="M 428 97 L 475 97 L 475 117 L 430 111 Z" fill="#FDA4AF"/>
+                    <path d="M 432 110 C 442 103, 460 103, 470 112 L 432 111 Z" fill="#F43F5E"/>
+
+                    <!-- (B) 食道 -->
+                    <path d="M 473 110 L 486 110 L 487 294 L 474 294 Z" fill="#F9A8D4"/>
+
+                    <!-- (D) 胃（位於左上腹 = 畫面右方，呈典型 J 形囊狀） -->
+                    <path d="
+                        M 475 292
+                        C 498 285, 536 294, 538 324
+                        C 540 350, 508 360, 484 350
+                        C 472 345, 468 336, 474 326
+                        C 480 318, 475 304, 475 292 Z"
+                        fill="#F472B6"/>
+                    <path d="M 494 304 C 512 304, 524 316, 520 334" fill="none" stroke="#9D174D" stroke-width="1.6" opacity="0.65"/>
+
+                    <!-- (E) 大腸（倒 U 形圍繞小腸） -->
+                    <path d="
+                        M 426 452
+                        L 426 372
+                        C 426 358, 438 355, 452 355
+                        L 512 355
+                        C 526 355, 536 360, 536 374
+                        L 536 446
+                        C 536 460, 520 464, 498 464
+                        L 486 464
+                        L 486 448
+                        L 512 448
+                        C 517 448, 518 443, 518 438
+                        L 518 376
+                        C 518 372, 515 371, 510 371
+                        L 450 371
+                        C 445 371, 444 373, 444 378
+                        L 444 452 Z"
+                        fill="#FDBA74"/>
+                    <!-- 結腸袋分節線 -->
+                    <path d="M 426 395 H 444 M 426 420 H 444 M 466 355 V 371 M 492 355 V 371 M 518 395 H 536 M 518 420 H 536" stroke="#9A3412" stroke-width="1.5" opacity="0.65"/>
+
+                    <!-- (C) 小腸（大腸內側盤曲折疊的長管） -->
+                    <path d="
+                        M 452 384
+                        C 474 379, 510 381, 510 390
+                        C 510 400, 450 398, 450 407
+                        C 450 416, 510 414, 510 423
+                        C 510 432, 450 430, 452 439
+                        C 454 446, 486 446, 498 444"
+                        fill="none" stroke="#334155" stroke-width="14" stroke-linecap="round"/>
+                    <path d="
+                        M 452 384
+                        C 474 379, 510 381, 510 390
+                        C 510 400, 450 398, 450 407
+                        C 450 416, 510 414, 510 423
+                        C 510 432, 450 430, 452 439
+                        C 454 446, 486 446, 498 444"
+                        fill="none" stroke="#FDA4AF" stroke-width="10" stroke-linecap="round"/>
+
+                    <!-- (F) 直腸與肛門：嚴格收束於人體盆腔底部 (y=499) 輪廓之內，絕不突出體外 -->
+                    <path d="M 474 456 L 486 456 L 486 494 L 474 494 Z" fill="#FB923C"/>
+                    <ellipse cx="480" cy="494" rx="7" ry="3.5" fill="#9A3412"/>
+                </g>
+            `;
+
+            // 繪製 6 條引導實線與帶白色外框的目標圓點標記
+            const pointerLinesSVG = DIGESTIVE_ASSESSMENT.targets.map(t => {
+                const startX = (t.x / 100) * W;
+                const startY = (t.y / 100) * H;
+                const endX = (t.lineX / 100) * W;
+                const endY = (t.lineY / 100) * H;
+
+                return `
+                    <g>
+                        <line x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+                        <line x1="${startX}" y1="${startY}" x2="${endX}" y2="${endY}" stroke="${pointerColor}" stroke-width="3" stroke-linecap="round"/>
+                        <circle cx="${endX}" cy="${endY}" r="6.5" fill="${pointerColor}" stroke="#FFFFFF" stroke-width="2.5"/>
+                    </g>
+                `;
+            }).join('');
+
+            return `
+                <svg viewBox="0 0 ${W} ${H}" class="w-full h-full block">
+                    ${anatomySVG}
+                    ${pointerLinesSVG}
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 七、 拖放互動邏輯 (滑鼠 Drag & Drop + 平板觸控 Touch + 無障礙點選模式)
+        //     注意：一旦 isSubmitted 為 true，所有互動立即停用
+        // =========================================================================
+        let draggedWordId = null;
+        let touchDragWordId = null;
+        let touchGhostElem = null;
+
+        function handleDragStart(e, wordId) {
+            if (isSubmitted) return;
+            draggedWordId = wordId;
+            e.dataTransfer.setData('text/plain', wordId);
+            e.currentTarget.classList.add('dragging');
+            playSound('pick');
+        }
+
+        function handleDragEnd(e) {
+            e.currentTarget.classList.remove('dragging');
+            draggedWordId = null;
+        }
+
+        function handleDragOver(e) {
+            if (isSubmitted || e.currentTarget.dataset.locked === 'true') return;
+            e.preventDefault();
+            e.currentTarget.classList.add('drop-zone-highlight');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drop-zone-highlight');
+        }
+
+        function handleDrop(e, targetId) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drop-zone-highlight');
+            if (isSubmitted || e.currentTarget.dataset.locked === 'true') return;
+
+            const wordId = e.dataTransfer.getData('text/plain') || draggedWordId;
+            if (!wordId) return;
+
+            placeWordInTarget(wordId, targetId);
+        }
+
+        // 觸控螢幕拖曳 (Touch Events)
+        function handleTouchStart(e, wordId) {
+            if (isSubmitted || e.touches.length !== 1) return;
+            touchDragWordId = wordId;
+            const touch = e.touches[0];
+            const chip = e.currentTarget;
+            const wordObj = DIGESTIVE_ASSESSMENT.words.find(w => w.id === wordId);
+
+            removeTouchGhost();
+            touchGhostElem = document.createElement('div');
+            touchGhostElem.id = 'touchDragGhost';
+            touchGhostElem.className = 'px-5 py-2.5 rounded-full border-[3px]';
+            touchGhostElem.style.backgroundColor = wordObj ? wordObj.color.bg : '#FFD6E0';
+            touchGhostElem.style.borderColor = wordObj ? wordObj.color.border : '#F43F5E';
+            touchGhostElem.textContent = wordObj ? wordObj.text : chip.textContent.trim();
+            touchGhostElem.style.left = `${touch.clientX}px`;
+            touchGhostElem.style.top = `${touch.clientY}px`;
+            document.body.appendChild(touchGhostElem);
+
+            chip.classList.add('dragging');
+            playSound('pick');
+        }
+
+        function handleTouchMove(e) {
+            if (isSubmitted || !touchDragWordId || !touchGhostElem) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            touchGhostElem.style.left = `${touch.clientX}px`;
+            touchGhostElem.style.top = `${touch.clientY}px`;
+
+            document.querySelectorAll('.drop-zone').forEach(dz => dz.classList.remove('drop-zone-highlight'));
+            const elemBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+            const dropZone = elemBelow ? elemBelow.closest('.drop-zone') : null;
+            if (dropZone && dropZone.dataset.locked !== 'true') {
+                dropZone.classList.add('drop-zone-highlight');
+            }
+        }
+
+        function handleTouchEnd(e) {
+            if (!touchDragWordId) return;
+            const chip = document.getElementById(`word-${touchDragWordId}`);
+            if (chip) chip.classList.remove('dragging');
+
+            document.querySelectorAll('.drop-zone').forEach(dz => dz.classList.remove('drop-zone-highlight'));
+
+            if (!isSubmitted && e.changedTouches && e.changedTouches.length > 0) {
+                const touch = e.changedTouches[0];
+                removeTouchGhost();
+                const elemBelow = document.elementFromPoint(touch.clientX, touch.clientY);
+                const dropZone = elemBelow ? elemBelow.closest('.drop-zone') : null;
+                if (dropZone && dropZone.dataset.locked !== 'true') {
+                    placeWordInTarget(touchDragWordId, dropZone.dataset.targetId);
+                }
+            } else {
+                removeTouchGhost();
+            }
+
+            touchDragWordId = null;
+        }
+
+        function removeTouchGhost() {
+            if (touchGhostElem && touchGhostElem.parentNode) {
+                touchGhostElem.parentNode.removeChild(touchGhostElem);
+            }
+            touchGhostElem = null;
+        }
+
+        // 無障礙點選輔助模式
+        function handleWordClick(wordId) {
+            if (isSubmitted) return;
+            playSound('pick');
+            selectedWordId = (selectedWordId === wordId) ? null : wordId;
+            renderAssessment();
+        }
+
+        function handleTargetClick(targetId) {
+            if (isSubmitted) return;
+            const existing = answers[targetId];
+
+            if (selectedWordId) {
+                placeWordInTarget(selectedWordId, targetId);
+                selectedWordId = null;
+            } else if (existing) {
+                returnWordFromTarget(targetId);
+            }
+        }
+
+        // 將詞語放入目標方格（提交前支援直接覆蓋互換）
+        function placeWordInTarget(wordId, targetId) {
+            if (isSubmitted) return;
+
+            // 若該詞語原本放在其他方格，先清除原位置
+            Object.keys(answers).forEach(tId => {
+                if (answers[tId].wordId === wordId) {
+                    delete answers[tId];
+                }
+            });
+
+            answers[targetId] = {
+                wordId: wordId,
+                status: 'placed'
+            };
+
+            selectedWordId = null;
+            playSound('drop');
+            renderAssessment();
+        }
+
+        function returnWordFromTarget(targetId) {
+            if (isSubmitted || !answers[targetId]) return;
+
+            delete answers[targetId];
+            playSound('pick');
+            renderAssessment();
+        }
+
+        // =========================================================================
+        // 八、 單次正式評估驗證、確認對話框與永久鎖定批改
+        // =========================================================================
+        function confirmSubmitAssessment() {
+            if (isSubmitted) return;
+
+            const studentClass = document.getElementById('studentClassInput').value.trim();
+            const studentNo = document.getElementById('studentNoInput').value.trim();
+
+            if (!studentClass) {
+                playSound('wrong');
+                document.getElementById('studentClassInput').focus();
+                showToast('⚠️ 請先填寫「班別」（例如：5A）再提交評估！', 'warning');
+                return;
+            }
+
+            if (!studentNo) {
+                playSound('wrong');
+                document.getElementById('studentNoInput').focus();
+                showToast('⚠️ 請先填寫「學號」（例如：12）再提交評估！', 'warning');
+                return;
+            }
+
+            const totalTargets = DIGESTIVE_ASSESSMENT.targets.length;
+            const placedCount = Object.keys(answers).length;
+
+            if (placedCount < totalTargets) {
+                playSound('wrong');
+                showToast(`⚠️ 還有 ${totalTargets - placedCount} 個空格未填寫喔，請填滿全部 6 個方格再提交！`, 'warning');
+
+                DIGESTIVE_ASSESSMENT.targets.forEach(t => {
+                    if (!answers[t.id]) {
+                        const dz = document.getElementById(t.id);
+                        if (dz) {
+                            dz.classList.remove('animate-empty-pulse');
+                            void dz.offsetWidth;
+                            dz.classList.add('animate-empty-pulse');
+                        }
+                    }
+                });
+                return;
+            }
+
+            // 顯示提交確認對話框
+            document.getElementById('confirmModalText').innerHTML = `
+                班別：<span class="text-slate-900 font-black">${studentClass}</span> ｜ 學號：<span class="text-slate-900 font-black">${studentNo}</span><br>
+                本次評估<span class="text-rose-600 font-black">只可作答一次</span>，提交後不可修改，確定提交嗎？
+            `;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            playSound('pick');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function executeFinalGrading() {
+            closeConfirmModal();
+            if (isSubmitted) return;
+
+            const totalTargets = DIGESTIVE_ASSESSMENT.targets.length;
+            let correctCount = 0;
+
+            DIGESTIVE_ASSESSMENT.targets.forEach(t => {
+                const entry = answers[t.id];
+                const wordObj = DIGESTIVE_ASSESSMENT.words.find(w => w.id === entry.wordId);
+                if (wordObj && wordObj.match === t.id) {
+                    entry.status = 'correct';
+                    correctCount++;
+                } else {
+                    entry.status = 'wrong';
+                }
+            });
+
+            finalScore = correctCount;
+            isSubmitted = true;
+            selectedWordId = null;
+
+            renderAssessment();
+
+            const banner = document.getElementById('teacherFeedbackBanner');
+            if (correctCount === totalTargets) {
+                if (banner) {
+                    banner.innerHTML = `
+                        <div class="p-3.5 rounded-2xl bg-emerald-100 border-2 border-emerald-500 text-emerald-950 font-extrabold text-[18px] sm:text-[19px] flex items-center gap-2.5 shadow-sm">
+                            <span class="text-2xl shrink-0">🎉</span>
+                            <span>太棒了！總分 ${correctCount} / ${totalTargets} 分（滿分）！答案已鎖定，請查看上方評估成績單。</span>
+                        </div>
+                    `;
+                }
+                playSound('victory');
+                if (typeof confetti === 'function') {
+                    confetti({
+                        particleCount: 160,
+                        spread: 90,
+                        origin: { y: 0.58 }
+                    });
+                }
+                showToast(`🎉 評估已提交！獲得滿分 ${correctCount} / ${totalTargets} 分！`, 'success');
+            } else {
+                if (banner) {
+                    banner.innerHTML = `
+                        <div class="p-3.5 rounded-2xl bg-amber-100 border-2 border-amber-500 text-amber-950 font-extrabold text-[18px] sm:text-[19px] flex items-center gap-2.5 shadow-sm">
+                            <span class="text-2xl shrink-0">📋</span>
+                            <span>評估已提交並鎖定！本次總分：${correctCount} / ${totalTargets} 分。請於上方成績單核對錯題的正確器官名稱與功能小貼士。</span>
+                        </div>
+                    `;
+                }
+                playSound('drop');
+                showToast(`📋 評估已提交！總分：${correctCount} / ${totalTargets} 分，請核對下方答案解析。`, 'info');
+            }
+        }
+
+        // =========================================================================
+        // 九、 Toast 浮動提示控制與初始化
+        // =========================================================================
+        let toastTimer = null;
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toastMsg');
+            const toastIcon = document.getElementById('toastIcon');
+
+            toastMsg.textContent = message;
+            if (type === 'error') toastIcon.textContent = '❌';
+            else if (type === 'warning') toastIcon.textContent = '⚠️';
+            else if (type === 'success') toastIcon.textContent = '🎉';
+            else toastIcon.textContent = '💡';
+
+            toast.classList.remove('opacity-0', 'pointer-events-none');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', 'pointer-events-none');
+            }, 4200);
+        }
+
+        function showInstructions() {
+            showToast('📖 填妥「班別」與「學號」，把 6 張詞語卡拖放至箭尾方格，完成後按「提交評估」（限提交一次）！');
+        }
+
+        window.onload = function () {
+            shuffledWords = shuffleArray(DIGESTIVE_ASSESSMENT.words);
+            renderAssessment();
+        };
+    </script>
+</body>
+</html>
